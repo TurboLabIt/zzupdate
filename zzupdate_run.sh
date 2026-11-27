@@ -7,6 +7,15 @@ fxHeader "🔃 zzupdate 🔃"
 rootCheck
 fxConfigLoader "$1"
 
+## no apt question may stop the run. A repository that changes its Label/Origin/Codename (e.g. "PPA for PHP" ➡️
+## "PPA for PHP (deprecated)") must be accepted: "apt update" on a terminal (multissh runs "ssh -tt") asks [y/N] and
+## waits forever, with no terminal it fails. Our apt-get update has --allow-releaseinfo-change, but the setup.sh below
+## (bash-fx, zzalias, ...) and ADDITIONAL_UPDATE_SCRIPT run their own via sudo, which drops APT_CONFIG: a drop-in
+## reaches them all. Deleted on exit, Ctrl+C or a dropped SSH included: apt outside of zzupdate keeps asking
+ZZUPDATE_APT_CONF=/etc/apt/apt.conf.d/99zzupdate-running
+printf '%s\n' '// zzupdate is running: deleted when it ends' 'Acquire::AllowReleaseInfoChange "true";' > "${ZZUPDATE_APT_CONF}"
+trap 'rm -f "${ZZUPDATE_APT_CONF}"' EXIT
+
 ## update bash-fx itself (its setup.sh self-skips if freshly fetched), then re-source it
 bash "/usr/local/turbolab.it/bash-fx/setup.sh"
 source "/usr/local/turbolab.it/bash-fx/bash-fx.sh"
