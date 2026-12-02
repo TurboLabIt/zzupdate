@@ -215,6 +215,18 @@ else
 fi
 
 
+fxTitle "📦 Flatpak packages update"
+if [ -x "$(command -v flatpak)" ]; then
+
+  ## root: the system-wide installation. The runtimes and their extensions (codecs-extra, GL, ...) come along
+  flatpak update -y
+
+else
+
+  fxInfo "🐇 Skipped (flatpak not detected)"
+fi
+
+
 fxTitle "⚙️ Firmware upgrade"
 if [ "$(fxContainerDetection silent)" = "1" ] && [ "$FIRMWARE_UPGRADE" = "1" ]; then
 
