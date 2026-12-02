@@ -221,6 +221,11 @@ if [ -x "$(command -v flatpak)" ]; then
   ## root: the system-wide installation. The runtimes and their extensions (codecs-extra, GL, ...) come along
   flatpak update -y
 
+  ## the runtimes no app uses anymore (an app moved to a newer one), with their extensions: "update" removes them only
+  ## once they're end-of-life, months later. Runtimes installed by hand (SDKs, ...) are pinned by flatpak, so they stay.
+  ## Blind spot: root doesn't see the users' --user apps (~/.local/share/flatpak), so a system runtime only they use goes
+  flatpak uninstall --unused -y
+
 else
 
   fxInfo "🐇 Skipped (flatpak not detected)"
