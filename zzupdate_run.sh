@@ -278,6 +278,31 @@ if [ "$COMPOSER_UPGRADE" = "1" ]; then
   fi
 fi
 
+
+fxTitle "🐍 uv and Python update"
+## the system-wide layout of webstackup script/python/install.sh
+if [ -x /usr/local/bin/uv ] && [ -d /usr/local/share/uv/python ]; then
+
+  ## uv first: each release knows a frozen list of Python versions
+  /usr/local/bin/uv self update
+
+  ## the installed minor versions, from their directories (e.g. cpython-3.15-linux-x86_64-gnu)
+  UV_PYTHON_MINORS=$(ls /usr/local/share/uv/python | sed -nE 's/^cpython-([0-9]+\.[0-9]+)-linux.*/\1/p' | sort -uV)
+
+  if [ ! -z "${UV_PYTHON_MINORS}" ]; then
+
+    ## "install --upgrade", not "uv python upgrade": that one points python3.X to the patch directory,
+    ## and the virtual environments created after it would stop following the patch releases
+    UV_PYTHON_INSTALL_DIR=/usr/local/share/uv/python UV_PYTHON_BIN_DIR=/usr/local/bin \
+      /usr/local/bin/uv python install --upgrade ${UV_PYTHON_MINORS}
+  fi
+
+else
+
+  fxInfo "🐇 Skipped (no system-wide uv Python)"
+fi
+
+
 fxTitle "🦙 Ollama models update"
 if [ "$OLLAMA_MODELS_UPDATE" = "1" ]; then
 
