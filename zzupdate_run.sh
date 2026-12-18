@@ -178,6 +178,79 @@ else
 fi
 
 
+fxTitle "🐘 PHP repository: ppa:ondrej/php ➡️ packages.sury.org"
+## the PPA is frozen, no more updates: the PHP packages for Ubuntu are now published at https://packages.sury.org/php/
+# https://launchpad.net/~ondrej/+archive/ubuntu/php
+# https://packages.sury.org/php/README.txt
+
+## apt itself tells which files enable the PPA: any file name, both formats (.list and .sources), disabled entries left out
+ONDREJ_PPA_URL='https?://ppa\.launchpad(content)?\.net/ondrej/php/ubuntu'
+APT_ACTIVE_SOURCES=$(apt-get indextargets --no-release-info --format '$(REPO_URI) $(SOURCESENTRY)' 2>/dev/null)
+ONDREJ_PPA_FILES=$(echo "${APT_ACTIVE_SOURCES}" | grep -E "^${ONDREJ_PPA_URL}" | cut -d' ' -f2 | cut -d: -f1 | sort -u)
+SURY_PHP_SUITE=$(source /etc/os-release; echo "${UBUNTU_CODENAME}")
+
+if [ -z "${ONDREJ_PPA_FILES}" ]; then
+
+  fxInfo "🐇 Skipped (ppa:ondrej/php not detected)"
+
+elif ! curl -fsSL -o /dev/null "https://packages.sury.org/php/dists/${SURY_PHP_SUITE}/main/binary-$(dpkg --print-architecture)/Release"; then
+
+  ## not published for the old Ubuntu releases (20.04 and before), for which the PPA is empty by now
+  fxWarning "packages.sury.org has no PHP for ##${SURY_PHP_SUITE}##, or it's unreachable: the PPA is kept, but it gives no more updates"
+
+elif dpkg-query -W -f '${db:Status-Status}\n' libpcre2-8-0:i386 libxml2:i386 2>/dev/null | grep -qx "installed"; then
+
+  ## packages.sury.org replaces these libraries, but it has no i386 packages: the 32-bit copies (Steam, Wine, ...) can't
+  ## follow, and the dist-upgrade below would remove either them or PHP itself
+  fxWarning "32-bit libraries detected, packages.sury.org doesn't support them: the PPA is kept, but it gives no more updates"
+
+else
+
+  SURY_KEYRING_DEB=$(mktemp)
+
+  ## noninteractive, --force-confnew: no question from the package may stop the run
+  if curl -fsSL -o "${SURY_KEYRING_DEB}" https://packages.sury.org/debsuryorg-archive-keyring.deb \
+    && DEBIAN_FRONTEND=noninteractive dpkg --force-confnew -i "${SURY_KEYRING_DEB}"; then
+
+    for ONDREJ_PPA_FILE in ${ONDREJ_PPA_FILES}; do
+
+      ## the file may enable other repositories too: only the paragraph (.sources) or the lines (.list) of the PPA go away
+      if [[ "${ONDREJ_PPA_FILE}" == *.sources ]]; then
+        sed -i -E "/./{H;\$!d};x;\~\n[^#\n][^\n]*${ONDREJ_PPA_URL}~d" "${ONDREJ_PPA_FILE}"
+      else
+        sed -i -E "\~${ONDREJ_PPA_URL}~d" "${ONDREJ_PPA_FILE}"
+      fi
+
+      if [ ! -s "${ONDREJ_PPA_FILE}" ]; then rm -f "${ONDREJ_PPA_FILE}"; fi
+
+      fxOK "PPA removed from ##${ONDREJ_PPA_FILE}##"
+
+    done
+
+    ## it may be there already, in a file of its own (README.txt, debsuryorg-repository-php package): no duplicate.
+    ## Otherwise: same file as webstackup script/php/install.sh, so that its next run replaces it
+    if ! echo "${APT_ACTIVE_SOURCES}" | grep -qE '^https?://packages\.sury\.org/php/'; then
+
+      cat > /etc/apt/sources.list.d/webstackup-ondrej-php.sources <<EOF
+Types: deb
+URIs: https://packages.sury.org/php/
+Suites: ${SURY_PHP_SUITE}
+Components: main
+Signed-By: /usr/share/keyrings/debsuryorg-archive-keyring.gpg
+EOF
+    fi
+
+    fxOK "PHP now comes from packages.sury.org"
+
+  else
+
+    fxWarning "The keyring of packages.sury.org can't be installed: the PPA is kept, the next run tries again"
+  fi
+
+  rm -f "${SURY_KEYRING_DEB}"
+fi
+
+
 fxTitle "🧹 Cleanup local cache"
 apt-get clean
 
